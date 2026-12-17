@@ -159,6 +159,14 @@ def test_rank_order_rejects_duplicate_device_ids(monkeypatch, group):
         ep.ep_rank_order()
 
 
+def test_built_ep_mesh_orders_are_the_cached_device_ids(monkeypatch):
+    """One device-id tuple per built mesh, in mesh order, without its axis."""
+    assert ep.built_ep_mesh_orders() == ()
+    monkeypatch.setitem(ep._MESH_CACHE, ("ep", (0, 1, 2, 3)), object())
+    monkeypatch.setitem(ep._MESH_CACHE, ("sp", (0, 2, 1, 3)), object())
+    assert ep.built_ep_mesh_orders() == ((0, 1, 2, 3), (0, 2, 1, 3))
+
+
 def _pallas_devices(rank_device_ids):
     return [
         SimpleNamespace(id=device_id, process_index=rank)
