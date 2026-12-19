@@ -29,6 +29,7 @@ from vllm_torchtpu import _patch_vllm_config_hash_ignore_diagnostics, tpu_info
 from vllm_torchtpu.additional_config_flags import (
     DEFER_KV_CONNECTOR_INIT_KEY,
     EMIT_PLACEMENT_KEY,
+    KV_TWIN_GROUPS_KEY,
     MOE_ROUTING_COUNTS_DIR_KEY,
     PAW_CONNECTOR_WARMTH_KEY,
 )
@@ -232,6 +233,7 @@ def test_ignored_keys_match_the_keys_the_runner_reads(patched_compile_factors):
         MOE_ROUTING_COUNTS_DIR_KEY,
         DEFER_KV_CONNECTOR_INIT_KEY,
         EMIT_PLACEMENT_KEY,
+        KV_TWIN_GROUPS_KEY,
         PAW_CONNECTOR_WARMTH_KEY,
         cpu_pinning.KEY,
         tpu_info.TPU_NUM_CHIPS_KEY,

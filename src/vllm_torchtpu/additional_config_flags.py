@@ -65,6 +65,10 @@ DEFER_KV_CONNECTOR_INIT_KEY = "tpu_defer_kv_connector_init"
 # HASH_IGNORED_ADDITIONAL_CONFIG_KEYS.
 EMIT_PLACEMENT_KEY = "tpu_emit_placement"
 
+# Opt-in KV twin-group fast path in KVCacheCoordinator (core/kv_twin_groups.py).
+# Host-only scheduling optimization; listed in HASH_IGNORED_ADDITIONAL_CONFIG_KEYS.
+KV_TWIN_GROUPS_KEY = "tpu_kv_twin_groups"
+
 
 def additional_config_bool(
     vllm_config: "VllmConfig | None",
