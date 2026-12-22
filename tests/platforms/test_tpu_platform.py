@@ -2211,6 +2211,7 @@ def isolated_registry(monkeypatch):
     monkeypatch.setattr(patch_registry, "_applied", set())
     monkeypatch.setattr(patch_registry, "_applying", set())
     monkeypatch.setattr(patch_registry, "_active_stages", set())
+    monkeypatch.setattr(patch_registry, "_completed_stages", set())
     return patch_registry
 
 
