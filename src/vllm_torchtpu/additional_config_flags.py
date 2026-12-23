@@ -65,6 +65,24 @@ DEFER_KV_CONNECTOR_INIT_KEY = "tpu_defer_kv_connector_init"
 # HASH_IGNORED_ADDITIONAL_CONFIG_KEYS.
 EMIT_PLACEMENT_KEY = "tpu_emit_placement"
 
+# Opt-in fused async draft seed + input shift/scatter + gather pad program
+# (`eagle3._async_seed_inputs_impl`). Off by default; changes only draft helper
+# subgraphs (listed in HASH_IGNORED_ADDITIONAL_CONFIG_KEYS). Goes away once
+# TPU A/B benchmarks confirm latency win and parity and it becomes the default.
+DRAFT_SEED_FUSED_KEY = "tpu_draft_seed_fused"
+
+# Opt-in on-device int32->int64 cast for draft seed/gather index vectors
+# (`eagle3._device_int64_indices`). Off by default; changes only draft helper
+# subgraphs (listed in HASH_IGNORED_ADDITIONAL_CONFIG_KEYS). Goes away once
+# TPU A/B benchmarks confirm layout-alignment win and it becomes the default.
+DRAFT_SEED_DEVICE_INDICES_KEY = "tpu_draft_seed_device_indices"
+
+# Opt-in caching of small read-only per-request-count device tensors inside
+# `Eagle3Proposer._device_constant`. Off by default; host-side upload caching
+# only (listed in HASH_IGNORED_ADDITIONAL_CONFIG_KEYS). Goes away once TPU A/B
+# confirms host dispatch savings and it becomes the default.
+PROPOSE_DEVICE_CONSTANTS_KEY = "tpu_propose_device_constants"
+
 
 def additional_config_bool(
     vllm_config: "VllmConfig | None",
