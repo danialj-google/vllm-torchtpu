@@ -43,7 +43,7 @@ def test_qwen35_mtp_drafts_are_registered_over_upstream():
         assert ModelRegistry.models[arch].load_model_cls() is cls
 
 
-def test_predictor_forward_embeds_on_a_non_first_pipeline_rank():
+def test_predictor_forward_embeds_unconditionally():
     """Upstream vLLM v0.35's predictor forward embeds unconditionally without
     checking PP rank."""
     from types import SimpleNamespace

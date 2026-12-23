@@ -78,26 +78,6 @@ class KVCacheLayerConfigLike(Protocol):
     def manager_cls(self) -> type[SingleTypeKVCacheManager]: ...
 
 
-@runtime_checkable
-class ExecutorWithLayerConfigs(Protocol):
-    """Executor class exposing RFC #42449 part 2 `get_kv_cache_layer_configs`."""
-
-    @staticmethod
-    def get_kv_cache_layer_configs(
-        executor: object,
-    ) -> list[dict[str, KVCacheLayerEntry]]: ...
-
-
-@runtime_checkable
-class LayerWithKVCacheConfig(Protocol):
-    """Layer class exposing RFC #42449 part 2 `get_kv_cache_config`."""
-
-    @staticmethod
-    def get_kv_cache_config(
-        layer: object, vllm_config: VllmConfig
-    ) -> KVCacheLayerConfigLike | None: ...
-
-
 class UniformTypeKVCacheSpecsLike(Protocol):
     """Structural contract for legacy vLLM `UniformTypeKVCacheSpecs`."""
 

@@ -165,6 +165,31 @@ def test_hybrid_pcp_projected_groups_use_distinct_specs():
         kv_cache_config, _config(pcp=8, enable_prefix_caching=True)
     ) == (32768, 8192)
 
+    from vllm.v1.core.kv_cache_coordinator import (
+        HybridKVCacheCoordinator,
+        get_kv_cache_coordinator,
+    )
+
+    coordinator = get_kv_cache_coordinator(
+        kv_cache_config=kv_cache_config,
+        max_model_len=65536,
+        max_in_flight_tokens=4096,
+        enable_caching=True,
+        enable_kv_cache_events=False,
+        dcp_world_size=1,
+        scheduler_block_size=32768,
+        hash_block_size=8192,
+    )
+    assert isinstance(coordinator, HybridKVCacheCoordinator)
+    assert [
+        tuple(spec.block_size for spec in group.unprojected_specs)
+        for group in coordinator.kv_cache_config.kv_cache_groups
+    ] == [(4096, 8192), (32768,)]
+    assert [
+        tuple(spec.block_size for spec in group.unprojected_specs)
+        for group in kv_cache_config.kv_cache_groups
+    ] == [(512, 1024), (4096,)]
+
 
 def test_hybrid_dcp_empty_groups_use_manager_policy():
     """Empty `KVCacheGroup`s (no `kv_cache_specs` or `distinct_specs`) must be

@@ -329,6 +329,42 @@ def test_geometry_on_worker_and_scheduler_config(layout):
     assert worker_geometry == scheduler_geometry == _EXPECTED_GEOMETRY[layout]
 
 
+def test_resolve_kernel_geometry_rejects_heterogeneous_single_group():
+    """Single-group mixed MLA + drafter K/V (deepseek_v3_eagle) must still be
+    rejected on the single-shape path rather than silently adopting one leaf."""
+    cfg = _LAYOUTS["deepseek_v3_eagle"]
+    raiden_store.record_all_ranks_leaf_kv_cache_specs([cfg])
+    with pytest.raises(AssertionError, match="uniform full-attention"):
+        raiden_store.resolve_kernel_geometry(SimpleNamespace(), cfg)
+
+
+def test_resolve_attention_geometry_accepts_uniform_single_group():
+    """Single-group KVCacheGroup with identical full-attention leaves must
+    resolve to their shared geometry."""
+    spec = AttentionSpec(
+        block_size=16, num_kv_heads=2, head_size=64, dtype=torch.bfloat16
+    )
+    layer = FullAttentionManager.layer_config(spec)
+    cfg = KVCacheConfig(
+        num_blocks=4,
+        kv_cache_tensors=[],
+        kv_cache_groups=[
+            KVCacheGroup.from_layers({"attn.0": layer, "attn.1": layer}),
+        ],
+    )
+    vllm_config = MagicMock()
+    vllm_config.model_config.get_head_size.return_value = 64
+    vllm_config.model_config.use_mla = False
+    with patch.object(
+        raiden_store,
+        "_attention_backend_page",
+        return_value=(16, (16, 2, 64)),
+    ):
+        spec0, kbs, shape = raiden_store.resolve_attention_geometry(vllm_config, cfg)
+    assert spec0 == spec
+    assert (kbs, shape) == (16, (16, 2, 64))
+
+
 def test_resolve_attention_geometry_rejects_heterogeneous_hybrid_attention_group():
     """Multi-group hybrid resolution must check every attention leaf in every
     group, not only each group's representative spec."""

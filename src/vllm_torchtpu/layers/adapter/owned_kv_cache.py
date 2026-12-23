@@ -63,7 +63,10 @@ class TpuOwnedKVCache(AttentionLayerBase):
         ) -> KVCacheLayerConfig | None:
             """Wrap legacy `get_kv_cache_spec` for subclasses not yet migrated."""
             if not isinstance(self, _LegacyKVCacheSpecLayer):
-                raise NotImplementedError
+                raise NotImplementedError(
+                    "Subclasses of TpuOwnedKVCache must implement "
+                    "get_kv_cache_spec or get_kv_cache_config."
+                )
             spec = self.get_kv_cache_spec(vllm_config)
             if spec is None or is_layer_config(spec):
                 return cast(KVCacheLayerConfig | None, spec)

@@ -496,6 +496,7 @@ def test_native_placements_preserve_pool_budget_and_aliases(hybrid):
     config = get_kv_cache_config_from_groups(
         _StubVllmConfig(cache_config), groups, num_blocks
     )
+    assert config.num_blocks == num_blocks
     assert all(tensor.size == budget for tensor in config.kv_cache_tensors)
     assert all(len(tensor.layers) == 2 for tensor in config.kv_cache_tensors)
 

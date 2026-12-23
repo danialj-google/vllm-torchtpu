@@ -26,13 +26,14 @@ from vllm.v1.core.kv_cache_planning import (
     get_kv_cache_config_from_groups,
     get_kv_cache_groups,
 )
-from vllm.v1.core.single_type_kv_cache_manager import (
-    CircularBufferManager,
-    MambaManager,
-)
 from vllm.v1.worker.utils import AttentionGroup
 
-from vllm_torchtpu.core.kv_cache_compat import group_spec_for_builder
+from vllm_torchtpu.core.kv_cache_compat import (
+    get_mamba_num_prefill_checkpoint_blocks,
+    group_spec_for_builder,
+    is_circular_buffer_entry,
+    is_mamba_entry,
+)
 from vllm_torchtpu.kv_cache_materializer import (
     LayerKVCache,
     materialize_kv_cache_tensors,
@@ -95,9 +96,9 @@ class Qwen4ExpPooledCache:
         window = num_speculative_tokens(self.runner.vllm_config) + 1
         pages = 1
         for group in self.groups:
-            if group.manager_cls is CircularBufferManager:
+            if is_circular_buffer_entry(group):
                 pages += active_rows
-            elif issubclass(group.manager_cls, MambaManager):
+            elif is_mamba_entry(group):
                 pages += active_rows * window
             else:
                 columns = self._table_columns(group)
@@ -386,8 +387,7 @@ class Qwen4ExpPooledCache:
         # checkpoint tensor; trace the same input (all zero: no checkpoint).
         prefill_ckpt = None
         if any(
-            issubclass(g.manager_cls, MambaManager)
-            and g.manager_config.params.num_prefill_checkpoint_blocks > 0
+            is_mamba_entry(g) and get_mamba_num_prefill_checkpoint_blocks(g) > 0
             for g in self.groups
         ):
             # Offsets all zero, ids all -1: no checkpoint, like serving's
@@ -398,8 +398,8 @@ class Qwen4ExpPooledCache:
             )
         for group in self.groups:
             block_size = group.block_size
-            state = issubclass(group.manager_cls, MambaManager)
-            ring = group.manager_cls is CircularBufferManager
+            state = is_mamba_entry(group)
+            ring = is_circular_buffer_entry(group)
             # A state group's table is read only through its state and
             # checkpoint indices, so `window` columns trace it. With the tail
             # fold, serving stages each state group's whole table (the

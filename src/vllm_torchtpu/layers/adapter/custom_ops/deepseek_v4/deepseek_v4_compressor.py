@@ -380,7 +380,7 @@ class VllmCompressorStateCache(CompressorStateCache):
 
     @property
     def run_local(self) -> bool:
-        """Whether the state window is one compressed run (RunLocalStateSpec)."""
+        """Whether the state window is one compressed run (rebuilt by replay)."""
         return self.sliding_window == self.compress_ratio
 
     def _build_state_entry(self, vllm_config: VllmConfig) -> KVCacheLayerEntry:
@@ -392,8 +392,8 @@ class VllmCompressorStateCache(CompressorStateCache):
                 f"DeepSeek-V4 compressor state cache {self.prefix!r}: block size "
                 f"{kv_cache_block_size} is not a multiple of the compress ratio "
                 f"{self.compress_ratio}: a prefix hit could land mid-run, whose "
-                "earlier state RunLocalStateSpec does not cache; set "
-                f"--block-size to a multiple of {self.compress_ratio}"
+                "earlier state run-local (rebuilt-by-replay) caches do not store; "
+                f"set --block-size to a multiple of {self.compress_ratio}"
             )
         # `_build_compressor_op` bakes `block_size` in as the kernel's
         # `state_block_size`, so spec and kernel must not disagree.

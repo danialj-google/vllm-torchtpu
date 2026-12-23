@@ -845,8 +845,7 @@ class TestTPUConnector:
     def test_stage3_worker_connector_finds_mamba_groups_under_the_wrapper(
         self, mock_raiden_sched_cls, mock_raiden_worker_cls, raiden_pd_env
     ):
-        """A worker's config can hold each group's specs under
-        `UniformTypeKVCacheSpecs`; the scheduler's never does."""
+        """A worker's config can hold per-layer specs inside `KVCacheGroup`."""
         cfg = _make_vllm_config(is_producer=True, pcp_size=8)
         bare = _make_stage3_hybrid_kv_cache_config(fa_group_index=2)
         cache_config = KVCacheConfig(

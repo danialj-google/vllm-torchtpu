@@ -578,10 +578,10 @@ class AttentionMetadataBuilder(BaseAttentionMetadataBuilder):
             spec = self.kv_cache_spec
             first_spec = spec.first_spec if is_uniform_type_spec(spec) else spec
             if isinstance(first_spec, AttentionSpec):
-                group_or_spec = _resolve_kv_group(runner, self.kv_cache_group_id)
+                kv_group = _resolve_kv_group(runner, self.kv_cache_group_id)
                 target_num_blocks = attention_block_table_width(
                     block_table_obj,
-                    group_or_spec,
+                    kv_group,
                     self.vllm_config,
                     runner.most_model_len,
                 )
