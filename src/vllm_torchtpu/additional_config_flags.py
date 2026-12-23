@@ -65,6 +65,11 @@ DEFER_KV_CONNECTOR_INIT_KEY = "tpu_defer_kv_connector_init"
 # HASH_IGNORED_ADDITIONAL_CONFIG_KEYS.
 EMIT_PLACEMENT_KEY = "tpu_emit_placement"
 
+# Opt-in packed int32 buffer serialization for NewRequestData.block_ids
+# (core/newreq_blkarr.py). Host-only; listed in
+# HASH_IGNORED_ADDITIONAL_CONFIG_KEYS.
+NEWREQ_BLKARR_KEY = "tpu_newreq_blkarr"
+
 
 def additional_config_bool(
     vllm_config: "VllmConfig | None",
