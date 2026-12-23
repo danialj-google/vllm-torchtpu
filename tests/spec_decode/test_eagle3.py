@@ -3445,6 +3445,25 @@ def test_chunk_loop_inputs_caches_device_constants(monkeypatch):
     assert first.query_start_loc.tolist() == [0, 1, 2, 3, 3]
     assert first.request_distribution.tolist() == [3, 3, 3]
 
+    # Different num_reqs (n) must not alias the cached tensors above.
+    chunk_n2 = SimpleNamespace(
+        num_reqs=2, attn_ctx=SimpleNamespace(use_max_model_len=False)
+    )
+    other_n = proposer._chunk_loop_inputs(chunk_n2, None)
+    assert other_n.query_start_loc is not first.query_start_loc
+    assert other_n.request_distribution is not first.request_distribution
+    assert other_n.query_start_loc.tolist() == [0, 1, 2, 2, 2]
+    assert other_n.request_distribution.tolist() == [2, 2, 2]
+
+    # Different use_max_model_len (knr) must yield a distinct cached query_start_loc.
+    chunk_max = SimpleNamespace(
+        num_reqs=3, attn_ctx=SimpleNamespace(use_max_model_len=True)
+    )
+    other_knr = proposer._chunk_loop_inputs(chunk_max, None)
+    assert other_knr.query_start_loc is not first.query_start_loc
+    assert other_knr.query_start_loc.tolist() == [0, 1, 2, 3, 3, 3, 3, 3, 3]
+    assert other_knr.request_distribution is first.request_distribution
+
 
 def test_max_loop_bucket_is_the_padded_max_num_reqs():
     """The loop bucket p for max_num_reqs requests: the token padding that
@@ -3475,7 +3494,7 @@ def test_async_draft_seed_and_seed_inputs_on_cpu():
         ],
         dtype=torch.int32,
     )
-    num_draft = torch.tensor([2, 2, 0, 0], dtype=torch.int32)
+    num_draft = torch.tensor([2, 2, 2, 1], dtype=torch.int32)
     query_start_loc = torch.tensor([0, 3, 6], dtype=torch.int32)
     num_reqs = torch.tensor(2, dtype=torch.int64)
 
@@ -3496,6 +3515,14 @@ def test_async_draft_seed_and_seed_inputs_on_cpu():
     assert gather_idx.tolist() == [1, 5, 5, 5]
     # Shifted input_ids with next_tok scattered into last_idx positions 1 and 5.
     assert draft_ids.tolist() == [101, 22, 103, 104, 105, 55, 107, 107]
+
+    # Also cover p != width so _maybe_pad_dim0 zero-pads gather_indices.
+    draft_ids_p6, gather_idx_p6, rej_p6 = e3._async_seed_inputs_impl(
+        next_tokens, num_draft, query_start_loc, num_reqs, input_ids, p=6
+    )
+    assert rej_p6.tolist() == [1, 0, 0, 0]
+    assert gather_idx_p6.tolist() == [1, 5, 5, 5, 0, 0]
+    assert draft_ids_p6.tolist() == [101, 22, 103, 104, 105, 55, 107, 107]
 
 
 def test_draft_seed_fused_flag_alone_triggers_compiled_seed(monkeypatch):
