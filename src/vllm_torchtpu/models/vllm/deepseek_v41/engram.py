@@ -523,9 +523,12 @@ class ParallelEngramEmbedding(upstream.ParallelEngramEmbedding):
         nn.Module.__init__(self)
         assert head_sizes and all(size > 0 for size in head_sizes)
         assert sum(head_sizes) <= num_embeddings
-        assert not packed_fp4 or dim % 2 == 0
-        self.packed_fp4 = packed_fp4
-        self.row_bytes = dim // 2 if packed_fp4 else dim
+        if packed_fp4:
+            raise NotImplementedError(
+                "TPU Engram does not support packed FP4 embeddings."
+            )
+        self.packed_fp4 = False
+        self.row_bytes = dim
         # TODO: we could add a new flag for TPU to keep only the first
         # layer of Engram on HBM.
         self.cpu_offload = bool(cpu_offload)

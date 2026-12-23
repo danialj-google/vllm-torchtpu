@@ -728,7 +728,9 @@ def test_engram_module_staging_and_forward(monkeypatch: pytest.MonkeyPatch) -> N
     )
     fp4_layout = engram_mod.upstream.EngramLayout(fp4_cfg)
     with pytest.raises(NotImplementedError, match="packed FP4"):
-        Engram(cfg, None, fp4_layout, 0, False, "model.layers.0.engram")
+        Engram(fp4_cfg, None, fp4_layout, 0, False, "model.layers.0.engram")
+    with pytest.raises(NotImplementedError, match="packed FP4"):
+        ParallelEngramEmbedding(100, 32, (10, 10), block_size=32, packed_fp4=True)
     eng_off = Engram(cfg, None, layout, 0, False, "model.layers.0.engram")
     eng_off.embed_tokens.weight.data.fill_(1.0)
     eng_off.embed_tokens.weight_scale_inv.data.fill_(127)

@@ -1669,10 +1669,10 @@ class Eagle3Proposer(_SharedEagle3Proposer):
         for layer_name in sorted(draft_attn_layer_names):
             config = layer_configs.get(layer_name)
             if config is None or not is_full_attention_entry(config):
-                spec = None if config is None else config.spec
+                got = "None" if config is None else config.manager_cls.__name__
                 raise NotImplementedError(
                     "A prefill-only MTP draft requires full attention for layer "
-                    f"{layer_name}, got {type(spec).__name__}"
+                    f"{layer_name}, got {got}"
                 )
 
     @staticmethod

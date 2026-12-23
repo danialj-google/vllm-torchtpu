@@ -303,6 +303,8 @@ def get_runner_kv_cache_entries(runner: object) -> dict[str, KVCacheLayerEntry]:
 
 def iter_leaf_entries(
     spec_or_group: KVCachePolicySubject,
+    *,
+    include_unprojected: bool = True,
 ) -> tuple[KVCacheLayerEntry, ...]:
     """Return per-layer entries preserving `ManagerConfig` policy on `#61452`."""
     if is_layer_config(spec_or_group):
@@ -310,7 +312,7 @@ def iter_leaf_entries(
     if _is_new_kv_cache_group(spec_or_group):
         specs = (
             spec_or_group.kv_cache_specs.values()
-            if spec_or_group.kv_cache_specs
+            if spec_or_group.kv_cache_specs or not include_unprojected
             else spec_or_group.distinct_specs
         )
         assert KVCacheLayerConfig is not None
@@ -430,6 +432,10 @@ def get_manager_cls(
 
 def _representative_leaf_spec(entry_or_group: KVCachePolicySubject) -> KVCacheSpec:
     """Return one leaf `KVCacheSpec` from a group, layer config, or spec."""
+    if _GroupOffloadConfig and isinstance(entry_or_group, _GroupOffloadConfig):
+        raise TypeError(
+            "GroupOffloadConfig carries no KVCacheSpec; inspect its manager policy."
+        )
     if _is_new_kv_cache_group(entry_or_group) or _is_group_with_spec(entry_or_group):
         return group_representative_spec(cast(KVCacheGroupEntry, entry_or_group))
     if is_uniform_type_spec(entry_or_group):
@@ -451,6 +457,8 @@ def is_full_attention_entry(entry_or_group: KVCachePolicySubject) -> bool:
 
 def is_exact_full_attention_entry(entry_or_group: KVCachePolicySubject) -> bool:
     """Return True for plain (non-MLA, non-SWA, non-chunked) full attention."""
+    if _GroupOffloadConfig and isinstance(entry_or_group, _GroupOffloadConfig):
+        return False
     spec = _representative_leaf_spec(entry_or_group)
     if get_sliding_window(entry_or_group) is not None:
         return False
@@ -652,14 +660,14 @@ def can_layers_share_block_table(
     if not named_entries:
         return False
     if HAS_KV_CACHE_LAYER_CONFIG:
-        first = next(iter(named_entries.values()))
-        if is_layer_config(first):
-            return bool(_kv_planning_v2.can_share_block_table(dict(named_entries)))
-        # Bare KVCacheSpecs without ManagerConfig: assume FullAttentionManager.
-        wrapped = {
-            name: _managers_v2.FullAttentionManager.layer_config(spec)
-            for name, spec in named_entries.items()
-        }
+        wrapped: dict[str, Any] = {}
+        for name, entry in named_entries.items():
+            if is_layer_config(entry):
+                wrapped[name] = entry
+            elif isinstance(entry, MambaSpec):
+                wrapped[name] = _managers_v2.MambaManager.layer_config(entry)
+            else:
+                wrapped[name] = _managers_v2.FullAttentionManager.layer_config(entry)
         return bool(_kv_planning_v2.can_share_block_table(wrapped))
     assert UniformTypeKVCacheSpecs is not None
     return bool(UniformTypeKVCacheSpecs.is_uniform_type(cast(Any, dict(named_entries))))
@@ -808,6 +816,7 @@ def make_sliding_window_mla_entry(
     head_size: int,
     dtype: torch.dtype,
     sliding_window: int,
+    bounded_replay: bool = False,
     rebuilt_by_replay: bool = False,
     **kwargs: Any,
 ) -> KVCacheLayerEntry:
@@ -825,6 +834,7 @@ def make_sliding_window_mla_entry(
             spec,
             **_sliding_window_manager_params(
                 sliding_window=sliding_window,
+                bounded_replay=bounded_replay,
                 rebuilt_by_replay=rebuilt_by_replay,
             ),
         )

@@ -242,6 +242,12 @@ def maybe_runner_slot_mamba_spec[T: KVCacheLayerEntry](
     leaf_spec = unwrap_layer_spec(spec)
     if not envs.TPU_SKIP_MAMBA_SCHEDULER_BLOCKS or not isinstance(leaf_spec, MambaSpec):
         return spec
+    if is_layer_config(spec) and spec.manager_cls is not MambaManager:
+        logger.debug_once(
+            "[runner_slot_mamba] Mamba layer keeps its scheduler blocks: %s.",
+            f"its manager is {spec.manager_cls.__name__}, not MambaManager",
+        )
+        return spec
     reason = _ineligible_reason(leaf_spec, vllm_config, runner_owns_slots)
     if reason is not None:
         # Debug only: on by default, so most hybrid deployments (the unified

@@ -1011,3 +1011,8 @@ def test_transformers_legacy_orig_to_new_renaming(
     with pytest.raises(NotImplementedError, match="could not be verified") as exc_info:
         generate_manifest(m_ok)
     assert exc_info.value.__cause__ is boom
+
+    m_conv = Qwen2ForCausalLM()
+    m_conv.weight_converters = [object()]
+    with pytest.raises(NotImplementedError, match="weight_converters"):
+        generate_manifest(m_conv)

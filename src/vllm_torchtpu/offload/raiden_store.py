@@ -272,11 +272,14 @@ def record_all_ranks_leaf_kv_cache_specs(
     so the engine core and each worker record the same specs.
     """
     global _all_ranks_leaf_kv_cache_specs
+    # Exclude unprojected_specs on empty projected groups (PP > 1): every
+    # worker's config is already aggregated here, so falling back to
+    # distinct_specs would double-count layers hosted on other PP stages.
     _all_ranks_leaf_kv_cache_specs = tuple(
         leaf
         for cfg in kv_cache_configs
         for group in cfg.kv_cache_groups
-        for leaf in iter_leaf_kv_cache_specs(group)
+        for leaf in iter_leaf_entries(group, include_unprojected=False)
     )
     return _all_ranks_leaf_kv_cache_specs
 

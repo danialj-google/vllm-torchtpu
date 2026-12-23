@@ -503,18 +503,19 @@ class VllmDeepseekCompressor(DeepseekCompressor):
         return op
 
     def _build_compressor_op(self):
-        # RunLocalStateSpec leaves the state before a prefix hit uncached, so
-        # the kernel must not read the previous run's state: no overlap.
-        # Upstream sizes the window as (1 + overlap) * compress_ratio, so this
-        # cannot fire today; it guards a future overlapping kernel mode.
+        # Run-local (rebuilt-by-replay) caches leave the state before a prefix
+        # hit uncached, so the kernel must not read the previous run's state:
+        # no overlap. Upstream sizes the window as (1 + overlap) * compress_ratio,
+        # so this cannot fire today; it guards a future overlapping kernel mode.
         run_local = (
             isinstance(self.state_cache, VllmCompressorStateCache)
             and self.state_cache.run_local
         )
         if run_local and self.overlap:
             raise RuntimeError(
-                f"{self.prefix!r}: RunLocalStateSpec does not cache the previous "
-                "run's state, which an overlapping compressor kernel reads"
+                f"{self.prefix!r}: run-local (rebuilt-by-replay) caches do not "
+                "store the previous run's state, which an overlapping "
+                "compressor kernel reads"
             )
         mesh = get_pallas_op_mesh()
 

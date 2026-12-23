@@ -1341,13 +1341,21 @@ def _patch_vllm_hybrid_pcp_block_sizes() -> None:
                 # passing pcp_world_size=1 avoids multiplying block sizes
                 # twice and keeps its prefix-cache lookup, hashing, and
                 # allocation invariants internally consistent.
-                factory_args["kv_cache_config"] = replace(
+                new_kv_cache_config = replace(
                     kv_cache_config,
                     kv_cache_groups=[
                         _group_with_effective_block_size(group, logical_pcp_world_size)
                         for group in kv_cache_config.kv_cache_groups
                     ],
                 )
+                # Preserve cross-worker `needs_kv_cache_zeroing`: dataclasses.replace
+                # re-runs `__post_init__`, which inspects only local `kv_cache_specs`
+                # and would reset it on projected PP stages without local Mamba layers.
+                if hasattr(kv_cache_config, "needs_kv_cache_zeroing"):
+                    new_kv_cache_config.needs_kv_cache_zeroing = (
+                        kv_cache_config.needs_kv_cache_zeroing
+                    )
+                factory_args["kv_cache_config"] = new_kv_cache_config
                 if "pcp_world_size" in factory_args:
                     factory_args["pcp_world_size"] = 1
 

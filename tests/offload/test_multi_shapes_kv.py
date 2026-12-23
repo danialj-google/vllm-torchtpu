@@ -446,3 +446,41 @@ def test_resolve_attention_geometry_rejects_single_group_sliding_window():
     )
     with pytest.raises(AssertionError, match="single-group models must be"):
         raiden_store.resolve_attention_geometry(SimpleNamespace(), cfg)
+
+
+def test_record_all_ranks_leaf_specs_ignores_empty_projected_pp_groups():
+    """Under PP > 1, stages without layers in a group receive empty
+    `kv_cache_specs` with populated `unprojected_specs`; aggregating across all
+    workers must count only each worker's local layers."""
+    mla_spec = MLAAttentionSpec(
+        block_size=16, num_kv_heads=1, head_size=576, dtype=torch.bfloat16
+    )
+    draft_spec = AttentionSpec(
+        block_size=16, num_kv_heads=2, head_size=64, dtype=torch.bfloat16
+    )
+    mla_layer = FullAttentionManager.layer_config(mla_spec)
+    draft_layer = FullAttentionManager.layer_config(draft_spec)
+    stage0 = KVCacheConfig(
+        num_blocks=4,
+        kv_cache_tensors=[],
+        kv_cache_groups=[
+            KVCacheGroup.from_layers({"mla.0": mla_layer}),
+            KVCacheGroup(
+                kv_cache_specs={},
+                manager_config=draft_layer.manager_config,
+                block_size=draft_spec.block_size,
+                unprojected_specs=(draft_spec,),
+            ),
+        ],
+    )
+    stage1 = KVCacheConfig(
+        num_blocks=4,
+        kv_cache_tensors=[],
+        kv_cache_groups=[
+            KVCacheGroup.from_layers({"mla.1": mla_layer}),
+            KVCacheGroup.from_layers({"draft.0": draft_layer}),
+        ],
+    )
+    leaves = raiden_store.record_all_ranks_leaf_kv_cache_specs([stage0, stage1])
+    assert len(leaves) == 3
+    assert sum(1 for leaf in leaves if leaf.spec == draft_spec) == 1

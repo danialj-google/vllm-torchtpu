@@ -187,6 +187,18 @@ class TestGate:
         assert out is layer
         assert "OtherMambaSpec" in log.call_args.args[1]
 
+    def test_custom_mamba_manager_keeps_its_layer(self, flag_default, mamba_type):
+        class OtherMambaManager(MambaManager):
+            pass
+
+        layer = _mamba_layer(manager_cls=OtherMambaManager, mamba_type=mamba_type)
+        with patch.object(runner_slot_mamba.logger, "debug_once") as log:
+            out = maybe_runner_slot_mamba_spec(
+                layer, _vllm_config(), runner_owns_slots=True
+            )
+        assert out is layer
+        assert "OtherMambaManager" in log.call_args.args[1]
+
 
 class TestGateOtherLayers:
     def test_other_mamba_keeps_stock_layer(self, flag_default):

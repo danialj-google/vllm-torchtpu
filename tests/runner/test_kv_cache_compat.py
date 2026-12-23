@@ -260,7 +260,10 @@ def test_group_page_sizes_and_raiden_helpers(monkeypatch):
         head_size=1024,
         dtype=torch.uint8,
         sliding_window=128,
+        bounded_replay=True,
     )
+    if kcc.is_layer_config(swa_mla):
+        assert swa_mla.manager_config.params.bounded_replay is True
     grp_swa_mla = _make_kv_cache_group(["s0"], swa_mla)
     cfg_multi = KVCacheConfig(
         num_blocks=8,
@@ -315,3 +318,25 @@ def test_runner_slot_mamba_dual_api():
         num_blocks=8, kv_cache_tensors=[], kv_cache_groups=[grp_plain]
     )
     check_runner_slot_groups(cfg_plain, runner_owns_slots=False)
+
+
+def test_can_layers_share_block_table_wraps_mamba_and_mixed_entries():
+    mamba_a = MambaSpec(
+        shapes=((4, 16), (4, 16, 16)),
+        dtypes=(torch.float32, torch.float32),
+        block_size=16,
+        mamba_type=MambaAttentionBackendEnum.GDN_ATTN,
+    )
+    mamba_b = MambaSpec(
+        shapes=((4, 32), (4, 16, 16)),
+        dtypes=(torch.float32, torch.float32),
+        block_size=16,
+        mamba_type=MambaAttentionBackendEnum.GDN_ATTN,
+    )
+    assert kcc.can_layers_share_block_table({"m0": mamba_a, "m1": mamba_a}) is True
+    assert kcc.can_layers_share_block_table({"m0": mamba_a, "m1": mamba_b}) is False
+    if kcc.HAS_KV_CACHE_LAYER_CONFIG:
+        wrapped_a = _managers.MambaManager.layer_config(mamba_a)
+        assert (
+            kcc.can_layers_share_block_table({"m0": wrapped_a, "m1": mamba_a}) is True
+        )

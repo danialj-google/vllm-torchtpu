@@ -346,6 +346,7 @@ class VllmDeepseekV4SWACache(DeepseekV4SWACache):
             head_size=1024,
             dtype=torch.uint8,
             sliding_window=self.window_size,
+            bounded_replay=bool(getattr(self, "bounded_replay", False)),
             cache_dtype_str=self.cache_config.cache_dtype,
             alignment=None,
         )

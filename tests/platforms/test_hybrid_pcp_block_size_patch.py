@@ -170,6 +170,9 @@ def test_hybrid_pcp_projected_groups_use_distinct_specs():
         get_kv_cache_coordinator,
     )
 
+    # Cross-worker `needs_kv_cache_zeroing` is set after projection; `replace`
+    # must preserve it even when local `kv_cache_specs` are empty on this stage.
+    kv_cache_config.needs_kv_cache_zeroing = True
     coordinator = get_kv_cache_coordinator(
         kv_cache_config=kv_cache_config,
         max_model_len=65536,
@@ -181,6 +184,7 @@ def test_hybrid_pcp_projected_groups_use_distinct_specs():
         hash_block_size=8192,
     )
     assert isinstance(coordinator, HybridKVCacheCoordinator)
+    assert coordinator.kv_cache_config.needs_kv_cache_zeroing is True
     assert [
         tuple(spec.block_size for spec in group.unprojected_specs)
         for group in coordinator.kv_cache_config.kv_cache_groups
