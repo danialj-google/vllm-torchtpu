@@ -123,7 +123,10 @@ def _ineligible_reason(
     if processor.soft_cap is not None and processor.soft_cap <= 0.0:
         return None, f"non-positive soft_cap={processor.soft_cap}"
     vocab_start_buf = getattr(head, "org_vocab_start_index", None)
-    if vocab_start_buf is None or not isinstance(vocab_start_buf, torch.Tensor):
+    num_pad_buf = getattr(head, "num_org_vocab_padding", None)
+    if not isinstance(vocab_start_buf, torch.Tensor) or not isinstance(
+        num_pad_buf, torch.Tensor
+    ):
         return None, "lm_head shard bounds are not registered as buffers"
     return owner, None
 
