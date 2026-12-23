@@ -65,6 +65,11 @@ DEFER_KV_CONNECTOR_INIT_KEY = "tpu_defer_kv_connector_init"
 # HASH_IGNORED_ADDITIONAL_CONFIG_KEYS.
 EMIT_PLACEMENT_KEY = "tpu_emit_placement"
 
+# Opt-in fast reasoning-token counting without delta rebuilds
+# (core/reasoning_count_patch.py). Host-only; listed in
+# HASH_IGNORED_ADDITIONAL_CONFIG_KEYS.
+REASONING_COUNT_FAST_KEY = "tpu_reasoning_count_fast"
+
 
 def additional_config_bool(
     vllm_config: "VllmConfig | None",
