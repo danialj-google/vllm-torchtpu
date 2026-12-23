@@ -5915,11 +5915,7 @@ class TPURaidenConnectorWorker:
         self._stage3_destination_waits[destination_req_id] = (req_meta, deadline)
         expired = now >= deadline
         if tp_group is not None and int(tp_group.world_size) > 1:
-            flag = torch.tensor([int(expired)], dtype=torch.int32)
-            torch.distributed.all_reduce(
-                flag, op=torch.distributed.ReduceOp.MAX, group=tp_group.cpu_group
-            )
-            expired = bool(flag.item())
+            expired = not min_over_group(int(not expired), tp_group.cpu_group)
         if expired:
             self._stage3_destination_waits.pop(destination_req_id, None)
             self._log_stage3_destination_expired(destination_req_id)

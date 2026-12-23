@@ -133,9 +133,13 @@ def test_destination_wait_park_redrive_and_expire(batched):
     def reserve_dest_spy(dest, meta, tp_group):
         return meta.source_req_id not in rig.no_room
 
+    seen_ops: list[object] = []
+
     def fake_all_reduce(t, op=None, group=None):
         nonlocal ar_calls
         ar_calls += 1
+        seen_ops.append(op)
+        assert op == torch.distributed.ReduceOp.MIN
 
     with (
         rig.env(),
@@ -188,6 +192,49 @@ def test_destination_wait_park_redrive_and_expire(batched):
         assert "dE" not in w._stage3_destination_waits
         assert "dE" in w._failed_recving
         assert rig.facade.cancel_request_blocks_if_unclaimed.call_count == 1
+        assert seen_ops == [torch.distributed.ReduceOp.MIN] * ar_calls
+
+
+@pytest.mark.parametrize("batched", [False, True])
+def test_destination_wait_disagreeing_rank_expires_all(batched):
+    """If any TP rank reports expiry via MIN reduction, the load expires."""
+    now = [1000.0]
+    rig = _Rig(no_room={"sExpire"}, budget=10.0)
+    w = rig.worker
+    peer_expired = False
+
+    def fake_all_reduce(t, op=None, group=None):
+        assert op == torch.distributed.ReduceOp.MIN
+        if peer_expired:
+            t[-1] = 0
+
+    with (
+        rig.env(),
+        patch(f"{_MOD}.time.time", side_effect=lambda: now[0]),
+        patch("torch.distributed.all_reduce", side_effect=fake_all_reduce),
+        patch.object(w, "_stage3_batched_admission_enabled", return_value=batched),
+        patch.object(
+            w,
+            "_stage3_admission_free_map",
+            side_effect=lambda: torch.ones(4, dtype=torch.int32),
+        ),
+        patch.object(
+            w, "_stage3_reserve_destination_reduced", return_value=False
+        ),
+    ):
+        rig.step(_md(dE=_meta(73, "sExpire", [1])))
+        _flush_stage3_submits(w)
+        assert "dE" in w._stage3_destination_waits
+        assert not w._failed_recving
+
+        # Local rank is still well before budget (1005 < 1010), but peer is expired.
+        now[0] += 5.0
+        peer_expired = True
+        rig.step(_md())
+        _flush_stage3_submits(w)
+        assert "dE" not in w._stage3_destination_waits
+        assert "dE" in w._failed_recving
+        assert rig.facade.cancel_request_blocks_if_unclaimed.call_count == 1
 
 
 def test_destination_wait_synchronous_fails_immediately():
@@ -206,7 +253,10 @@ def test_destination_wait_abort_while_parked_cleanup():
     """Aborting a parked load removes it from waits and releases producer."""
     rig = _Rig(no_room={"sAbort"}, budget=10.0)
     w = rig.worker
-    with rig.env():
+    with (
+        rig.env(),
+        patch.object(w, "_stage3_finish_destination") as mock_finish_dest,
+    ):
         rig.step(_md(dA=_meta(82, "sAbort", [1])))
         _flush_stage3_submits(w)
         assert "dA" in w._stage3_destination_waits
@@ -214,6 +264,7 @@ def test_destination_wait_abort_while_parked_cleanup():
         _, done_recving = w.get_finished({"dA"})
         assert "dA" not in w._stage3_destination_waits
         assert done_recving is not None and "dA" in done_recving
+        mock_finish_dest.assert_called_once_with("dA", False)
         _flush_stage3_submits(w)
         assert rig.facade.cancel_request_blocks_if_unclaimed.call_count == 1
 

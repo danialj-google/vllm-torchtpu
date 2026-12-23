@@ -143,3 +143,45 @@ def test_prepare_no_group_or_empty_skips_collective():
     empty = adm.prepare([], free, waits, budget_s=10.0, now=50.0, group=None)
     assert empty.collectives == 0
     assert empty.not_expired == {}
+
+
+def test_prepare_wait_hook_polls_until_work_completed(monkeypatch):
+    class _StubWork:
+        def __init__(self):
+            self.checks = 0
+            self.waited = 0
+
+        def is_completed(self):
+            self.checks += 1
+            return self.checks >= 3
+
+        def wait(self):
+            self.waited += 1
+
+    work = _StubWork()
+    hook_calls = 0
+
+    def _wait_hook():
+        nonlocal hook_calls
+        hook_calls += 1
+        return True
+
+    def _fake_all_reduce(payload, op=None, group=None, async_op=False):
+        assert op == dist.ReduceOp.MIN
+        assert async_op is True
+        return work
+
+    monkeypatch.setattr(dist, "all_reduce", _fake_all_reduce)
+    group = SimpleNamespace(world_size=2, cpu_group=object())
+    batch = adm.prepare(
+        [("a", 1)],
+        torch.ones(2, dtype=torch.int32),
+        {},
+        budget_s=10.0,
+        now=50.0,
+        group=group,
+        wait_hook=_wait_hook,
+    )
+    assert batch.collectives == 1
+    assert hook_calls == 2
+    assert work.waited == 1
