@@ -25,7 +25,11 @@ from types import SimpleNamespace
 import pytest
 from vllm.config import VllmConfig
 
-from vllm_torchtpu import _patch_vllm_config_hash_ignore_diagnostics, tpu_info
+from vllm_torchtpu import (
+    _patch_vllm_config_hash_ignore_diagnostics,
+    rope_in_graph_flag,
+    tpu_info,
+)
 from vllm_torchtpu.additional_config_flags import (
     DEFER_KV_CONNECTOR_INIT_KEY,
     EMIT_PLACEMENT_KEY,
@@ -239,6 +243,7 @@ def test_ignored_keys_match_the_keys_the_runner_reads(patched_compile_factors):
         RAIDEN_RL_PARALLELISM_KEY,
         RAIDEN_RL_BIND_IP_KEY,
         RAIDEN_RL_VERIFY_WEIGHTS_KEY,
+        rope_in_graph_flag.KEY,
         tpu_multiport_dp.SECTION,
         ray_rendezvous.SECTION,
     } == HASH_IGNORED_ADDITIONAL_CONFIG_KEYS
@@ -315,3 +320,31 @@ def test_tpu_num_chips_setting_reuses_compile_cache(patched_compile_factors):
         patched_compile_factors(_StubVllmConfig({tpu_info.TPU_NUM_CHIPS_KEY: 4}))
         == baseline
     )
+
+
+def test_rope_in_graph_combined_compile_key(patched_compile_factors, monkeypatch):
+    """Raw key is stripped from VllmConfig; resolved bool enters TPU hash."""
+    from tests.compilation.test_tpu_compiler import TestTpuCompilerCache
+    from vllm_torchtpu.compilation import tpu_compiler
+
+    baseline = patched_compile_factors(_StubVllmConfig({}))
+    for val in (True, False):
+        assert (
+            patched_compile_factors(_StubVllmConfig({rope_in_graph_flag.KEY: val}))
+            == baseline
+        )
+
+    monkeypatch.setattr(
+        tpu_compiler, "_iter_runtime_cache_key_files", lambda _repo_root: []
+    )
+
+    def _combined(extra: dict[str, object]):
+        tpu_cfg = TestTpuCompilerCache._config(additional_config=extra)
+        return (
+            patched_compile_factors(_StubVllmConfig(extra)),
+            tpu_compiler.compute_tpu_compilation_hash(tpu_cfg),
+        )
+
+    default_key = _combined({})
+    assert default_key == _combined({rope_in_graph_flag.KEY: True})
+    assert default_key != _combined({rope_in_graph_flag.KEY: False})
