@@ -11,7 +11,7 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
-from typing import Protocol, cast, runtime_checkable
+from typing import cast
 
 from vllm.config import VllmConfig
 from vllm.model_executor.layers.attention_layer_base import AttentionLayerBase
@@ -23,15 +23,6 @@ from vllm_torchtpu.core.kv_cache_compat import (
     is_layer_config,
     wrap_full_attention_entry,
 )
-
-
-@runtime_checkable
-class _LegacyKVCacheSpecLayer(Protocol):
-    """Subclass still implementing vLLM's pre-RFC #42449 `get_kv_cache_spec`."""
-
-    def get_kv_cache_spec(
-        self, vllm_config: VllmConfig
-    ) -> KVCacheLayerEntry | None: ...
 
 
 class TpuOwnedKVCache(AttentionLayerBase):
@@ -58,15 +49,19 @@ class TpuOwnedKVCache(AttentionLayerBase):
 
     if HAS_KV_CACHE_LAYER_CONFIG:
 
+        def get_kv_cache_spec(
+            self, vllm_config: VllmConfig
+        ) -> KVCacheLayerEntry | None:
+            """Legacy hook; subclasses must implement this or `get_kv_cache_config`."""
+            raise NotImplementedError(
+                "Subclasses of TpuOwnedKVCache must implement "
+                "get_kv_cache_spec or get_kv_cache_config."
+            )
+
         def get_kv_cache_config(
             self, vllm_config: VllmConfig
         ) -> KVCacheLayerConfig | None:
             """Wrap legacy `get_kv_cache_spec` for subclasses not yet migrated."""
-            if not isinstance(self, _LegacyKVCacheSpecLayer):
-                raise NotImplementedError(
-                    "Subclasses of TpuOwnedKVCache must implement "
-                    "get_kv_cache_spec or get_kv_cache_config."
-                )
             spec = self.get_kv_cache_spec(vllm_config)
             if spec is None or is_layer_config(spec):
                 return cast(KVCacheLayerConfig | None, spec)

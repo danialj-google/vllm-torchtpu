@@ -31,6 +31,7 @@ from vllm.config import (
 )
 from vllm.model_executor.models import ModelRegistry
 from vllm.model_executor.models.utils import WeightsMapper
+from vllm.v1.kv_cache_interface import KVCacheLayerConfig, MLAAttentionSpec
 
 import vllm_torchtpu.models.vllm.deepseek_v4.attention as dsv4_attention_mod
 import vllm_torchtpu.models.vllm.deepseek_v4.model as model_mod
@@ -230,6 +231,15 @@ def test_attention_constructs_tpu_swa_cache(monkeypatch, request, compress_ratio
     assert layer_config.spec.block_size == 128
     assert layer_config.manager_config.params.sliding_window == 128
     assert layer_config.spec.dtype == torch.uint8
+
+    attn_config = attention.get_kv_cache_config(config)
+    if compress_ratio == 0:
+        assert attn_config is None
+    else:
+        assert isinstance(attn_config, KVCacheLayerConfig)
+        assert isinstance(attn_config.spec, MLAAttentionSpec)
+        assert attn_config.spec.dtype == torch.uint8
+        assert attn_config.spec.tokens_per_state == compress_ratio
 
 
 def test_attention_converts_rope_caches_when_in_graph_enabled(monkeypatch, request):

@@ -89,15 +89,11 @@ class TestStagedMetadataCopy:
             )
             block_tables.append(bt)
         runner.input_batch.block_table = block_tables
+        runner.kv_cache_config = SimpleNamespace(kv_cache_groups=[])
         return runner
 
     def _set_kv_group(self, runner, gid, group):
-        groups = getattr(
-            getattr(runner, "kv_cache_config", None), "kv_cache_groups", None
-        )
-        if not isinstance(groups, list):
-            groups = []
-            runner.kv_cache_config = SimpleNamespace(kv_cache_groups=groups)
+        groups = runner.kv_cache_config.kv_cache_groups
         while len(groups) <= gid:
             groups.append(None)
         groups[gid] = group
@@ -727,17 +723,6 @@ class TestStagedMetadataCopy:
             runner._unified_kv_layout = True
             runner._block_table_stage_cpu = None
             attn_builder = self._make_builder(runner, kv_cache_group_id=0)
-            runner.kv_cache_config = SimpleNamespace(
-                kv_cache_groups=[
-                    KVCacheGroup.from_layers(
-                        {
-                            "attn.0": FullAttentionManager.layer_config(
-                                attn_builder.kv_cache_spec
-                            )
-                        }
-                    )
-                ]
-            )
             builders = [attn_builder] + [
                 mamba(runner, gid, has) for gid, has in enumerate(declares, start=1)
             ]

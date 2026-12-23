@@ -152,6 +152,8 @@ def test_layer_entry_construction_and_predicates():
 
     assert kcc.is_sliding_window_entry(swa_mla)
     assert kcc.get_sliding_window(swa_mla) == 128
+    if kcc.is_layer_config(swa_mla):
+        assert swa_mla.manager_config.params.rebuilt_by_replay is True
 
     assert kcc.is_circular_buffer_entry(ring)
     assert not kcc.is_full_attention_entry(ring)

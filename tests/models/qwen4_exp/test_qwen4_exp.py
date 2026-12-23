@@ -2284,8 +2284,6 @@ def _kv_cache_config_from_memory(
     groups: list[KVCacheGroup],
     available_memory: int,
 ) -> KVCacheConfig:
-    if not groups:
-        return get_kv_cache_config_from_groups(vllm_config, groups, 1)
     probe = get_kv_cache_config_from_groups(vllm_config, groups, 1)
     bytes_per_block = probe.kv_cache_tensors[0].size
     return get_kv_cache_config_from_groups(

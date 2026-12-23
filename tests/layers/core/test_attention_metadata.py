@@ -37,20 +37,15 @@ from vllm_torchtpu.layers.core.attention_metadata import (
 )
 
 
-def _set_kv_cache_group(runner, gid, group_or_spec):
-    """Expose `group_or_spec` as group `gid` of the mocked runner's KV config.
-
-    The builder reads Mamba manager params (speculative and checkpoint blocks)
-    from the runner's `KVCacheGroup`; a bare attention spec stands in for a
-    group that needs none.
-    """
+def _set_kv_cache_group(runner, gid, kv_group):
+    """Expose `kv_group` as group `gid` of the mocked runner's KV config."""
     groups = runner.kv_cache_config.kv_cache_groups
     if not isinstance(groups, list):
         groups = []
         runner.kv_cache_config.kv_cache_groups = groups
     while len(groups) <= gid:
         groups.append(None)
-    groups[gid] = group_or_spec
+    groups[gid] = kv_group
 
 
 def _mamba_group(layer_name, spec, **params):
