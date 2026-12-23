@@ -23,8 +23,11 @@ import pytest
 from vllm_torchtpu.additional_config_flags import (
     ATTN_BATCHED_RPA_KEY,
     DENSE_SEQUENCE_PARALLEL_KEY,
+    DRAFT_SEED_DEVICE_INDICES_KEY,
+    DRAFT_SEED_FUSED_KEY,
     EMIT_PLACEMENT_KEY,
     MOE_REMOTE_SCATTER_KEY,
+    PROPOSE_DEVICE_CONSTANTS_KEY,
     ROUTING_MOE_GMM_VMEM_FRACTION_KEY,
     additional_config_bool,
     routing_moe_gmm_vmem_fraction,
@@ -38,6 +41,9 @@ BOOL_KEYS = [
     MOE_REMOTE_SCATTER_KEY,
     ATTN_BATCHED_RPA_KEY,
     EMIT_PLACEMENT_KEY,
+    DRAFT_SEED_FUSED_KEY,
+    DRAFT_SEED_DEVICE_INDICES_KEY,
+    PROPOSE_DEVICE_CONSTANTS_KEY,
 ]
 
 
