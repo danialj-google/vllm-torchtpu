@@ -166,6 +166,9 @@ def patched_model_forward(
     if self.use_sequence_parallel:
         _check_tokens_divide_by_tp(full_num_tokens)
         hidden_states = qwen3_next.sequence_parallel_chunk(hidden_states)
+        if residual is not None:
+            assert isinstance(residual, torch.Tensor)
+            residual = qwen3_next.sequence_parallel_chunk(residual)
 
     aux_hidden_states = self._maybe_add_hidden_state([], 0, hidden_states, residual)
     for layer_idx, layer in enumerate(
@@ -183,6 +186,13 @@ def patched_model_forward(
 
     if not get_pp_group().is_last_rank:
         assert isinstance(residual, torch.Tensor)
+        if self.use_sequence_parallel:
+            # PP transport expects full-token tensors replicated across TP ranks.
+            packed = torch.cat([hidden_states, residual], dim=-1)
+            packed = tensor_model_parallel_all_gather(packed, 0).narrow(
+                0, 0, full_num_tokens
+            )
+            hidden_states, residual = packed.chunk(2, dim=-1)
         return IntermediateTensors(
             {"hidden_states": hidden_states, "residual": residual}
         )
