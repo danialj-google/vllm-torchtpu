@@ -154,6 +154,7 @@ def test_layer_entry_construction_and_predicates():
     assert kcc.get_sliding_window(swa_mla) == 128
     if kcc.is_layer_config(swa_mla):
         assert swa_mla.manager_config.params.rebuilt_by_replay is True
+        assert swa_mla.manager_config.params.bounded_replay is False
 
     assert kcc.is_circular_buffer_entry(ring)
     assert not kcc.is_full_attention_entry(ring)
@@ -266,6 +267,7 @@ def test_group_page_sizes_and_raiden_helpers(monkeypatch):
     )
     if kcc.is_layer_config(swa_mla):
         assert swa_mla.manager_config.params.bounded_replay is True
+        assert swa_mla.manager_config.params.rebuilt_by_replay is False
     grp_swa_mla = _make_kv_cache_group(["s0"], swa_mla)
     cfg_multi = KVCacheConfig(
         num_blocks=8,
@@ -342,3 +344,16 @@ def test_can_layers_share_block_table_wraps_mamba_and_mixed_entries():
         assert (
             kcc.can_layers_share_block_table({"m0": wrapped_a, "m1": mamba_a}) is True
         )
+        offload_cfg = kcc._GroupOffloadConfig(
+            group_idx=0,
+            tokens_per_block=16,
+            tokens_per_chunk=16,
+            hashes_per_chunk=1,
+            kv_event_group_spec=None,
+            sliding_window_size_in_chunks=None,
+            block_size=16,
+            manager_config=_managers.FullAttentionManager.config(),
+        )
+        assert kcc.is_exact_full_attention_entry(offload_cfg) is False
+        with pytest.raises(TypeError, match="GroupOffloadConfig"):
+            kcc._representative_leaf_spec(offload_cfg)

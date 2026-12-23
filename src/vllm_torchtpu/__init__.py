@@ -1351,7 +1351,7 @@ def _patch_vllm_hybrid_pcp_block_sizes() -> None:
                 # Preserve cross-worker `needs_kv_cache_zeroing`: dataclasses.replace
                 # re-runs `__post_init__`, which inspects only local `kv_cache_specs`
                 # and would reset it on projected PP stages without local Mamba layers.
-                if hasattr(kv_cache_config, "needs_kv_cache_zeroing"):
+                if HAS_KV_CACHE_LAYER_CONFIG:
                     new_kv_cache_config.needs_kv_cache_zeroing = (
                         kv_cache_config.needs_kv_cache_zeroing
                     )

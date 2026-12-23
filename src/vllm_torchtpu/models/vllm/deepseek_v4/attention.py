@@ -180,15 +180,6 @@ class VllmDeepseekV4MLAAttention(
             )
             self.custom_prefix = prefix
             object.__setattr__(self, "mla_attn", self)
-            for module in self.modules():
-                if (
-                    module is not self
-                    and module.__class__.__name__ == "DeepseekV4Attention"
-                    and hasattr(module, "get_kv_cache_config")
-                ):
-                    object.__setattr__(
-                        module, "get_kv_cache_config", self.get_kv_cache_config
-                    )
         finally:
             dsv4_attention.DeepseekV4Indexer = orig_indexer
             dsv4_attention.DeepseekCompressor = orig_compressor

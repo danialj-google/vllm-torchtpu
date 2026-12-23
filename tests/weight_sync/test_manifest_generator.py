@@ -1016,3 +1016,8 @@ def test_transformers_legacy_orig_to_new_renaming(
     m_conv.weight_converters = [object()]
     with pytest.raises(NotImplementedError, match="weight_converters"):
         generate_manifest(m_conv)
+
+    m_vlm_conv = Qwen2ForCausalLM()
+    m_vlm_conv.language_model = SimpleNamespace(weight_converters=[object()])
+    with pytest.raises(NotImplementedError, match="weight_converters"):
+        generate_manifest(m_vlm_conv)

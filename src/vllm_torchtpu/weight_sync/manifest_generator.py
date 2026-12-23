@@ -688,7 +688,10 @@ def _make_to_hf_key(
 ) -> Callable[[str], str]:
     """Invert vLLM's ``hf_to_vllm_mapper`` prefixes (with VLM fallback)."""
     mapper = getattr(model, "hf_to_vllm_mapper", None)
-    if getattr(model, "weight_converters", None):
+    lm = getattr(model, "language_model", None)
+    if getattr(model, "weight_converters", None) or getattr(
+        lm, "weight_converters", None
+    ):
         raise NotImplementedError(
             "model.weight_converters is not supported for weight sync manifest "
             "generation."

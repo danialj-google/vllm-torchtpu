@@ -306,7 +306,11 @@ def iter_leaf_entries(
     *,
     include_unprojected: bool = True,
 ) -> tuple[KVCacheLayerEntry, ...]:
-    """Return per-layer entries preserving `ManagerConfig` policy on `#61452`."""
+    """Return per-layer entries preserving `ManagerConfig` policy on `#61452`.
+
+    When `include_unprojected` is False, empty projected `KVCacheGroup`s return
+    `()` instead of falling back to `distinct_specs` / `unprojected_specs`.
+    """
     if is_layer_config(spec_or_group):
         return (spec_or_group,)
     if _is_new_kv_cache_group(spec_or_group):
