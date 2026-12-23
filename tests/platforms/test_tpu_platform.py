@@ -2384,10 +2384,11 @@ def test_engine_core_stage_precedes_original_entrypoint(monkeypatch):
         EngineCoreProc, "_tpu_original_run_engine_core", run, raising=False
     )
     cfg = SimpleNamespace(
-        model_config=SimpleNamespace(architectures=[], architecture=None),
+        model_config=None,
         parallel_config=SimpleNamespace(
             pipeline_parallel_size=1,
             data_parallel_size=1,
+            data_parallel_external_lb=False,
             prefill_context_parallel_size=1,
             tensor_parallel_size=1,
         ),
