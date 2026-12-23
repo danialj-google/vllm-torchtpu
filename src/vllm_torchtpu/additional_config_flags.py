@@ -65,6 +65,11 @@ DEFER_KV_CONNECTOR_INIT_KEY = "tpu_defer_kv_connector_init"
 # HASH_IGNORED_ADDITIONAL_CONFIG_KEYS.
 EMIT_PLACEMENT_KEY = "tpu_emit_placement"
 
+# Run due young-generation (gen-0 / gen-1) host GC passes on the main thread
+# while waiting on inter-process queues or async D2H token copies. Off by
+# default. Host-only, so listed in HASH_IGNORED_ADDITIONAL_CONFIG_KEYS.
+GC_AT_WAITS_KEY = "tpu_gc_at_waits"
+
 
 def additional_config_bool(
     vllm_config: "VllmConfig | None",
@@ -117,3 +122,8 @@ def defer_kv_connector_init_enabled(vllm_config: "VllmConfig | None") -> bool:
     return additional_config_bool(
         vllm_config, DEFER_KV_CONNECTOR_INIT_KEY, default=True
     )
+
+
+def gc_at_waits_enabled(vllm_config: "VllmConfig | None") -> bool:
+    """Returns whether young-generation GC at wait boundaries is enabled."""
+    return additional_config_bool(vllm_config, GC_AT_WAITS_KEY, default=False)
