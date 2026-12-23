@@ -378,8 +378,10 @@ class SpeculativeDecodingManager:
         )
         # The kept logits rows depend on the flags, so such a step bypasses
         # the cache.
-        skip_rows = skip_grammar_rows and bool(
-            (flat_flags == gaad.DRAFT_FLAG_GRAMMAR).any()
+        skip_rows = (
+            skip_grammar_rows
+            and flat_flags is not None
+            and bool((flat_flags == gaad.DRAFT_FLAG_GRAMMAR).any())
         )
         cache_key = (
             num_draft_tokens.tobytes(),
@@ -476,6 +478,7 @@ class SpeculativeDecodingManager:
         )
 
         if skip_rows:
+            assert flat_flags is not None
             logits_indices, bonus_logits_indices, target_logits_indices = (
                 self._skip_grammar_rows(
                     num_draft_tokens,
