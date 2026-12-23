@@ -58,7 +58,7 @@ What this costs an operator:
 
 ## Compiled helper functions and the `tpu_compile` section
 
-Besides the model forward, the runner calls many small compiled programs every step: logits selection, sampling, rejection sampling, the MTP drafter's helpers, state copies. Each is a plain function compiled with `tpu_compile` (`src/vllm_torchtpu/compilation/decorators.py`), which calls `torch.compile(fn, backend="tpu", fullgraph=True, dynamic=False)` and wraps the result. The runner's logits, sampling, logprobs, placeholder-substitution and rejection-sampling helpers use `helper_compile(name)` (`src/vllm_torchtpu/compilation/helper_cache.py`), which calls `tpu_compile` with the helper cache's backend (`helper_compile_cache`, above) in place of `"tpu"`. The `tpu_compile` section of `--additional-config` changes how those functions are called:
+Besides the model forward, the runner calls many small compiled programs every step: logits selection, sampling, rejection sampling, the MTP drafter's helpers, state copies. Each is a plain function compiled with `tpu_compile` (`src/vllm_torchtpu/compilation/decorators.py`), which calls `torch.compile(fn, backend="tpu", fullgraph=True, dynamic=False)` and wraps the result. The runner's logits, sampling, logprobs, placeholder-substitution and rejection-sampling helpers use `helper_compile(name)` (`src/vllm_torchtpu/compilation/helper_cache.py`), which calls `tpu_compile` with the helper cache's backend (`helper_compile_cache`, above) in place of `"tpu"`. The `tpu_compile` section of `--additional-config` configures compiled-helper dispatch and `TpuCompilerAdaptor` per-bucket compilation options:
 
 | Option | Default | Effect when enabled |
 |---|---|---|
