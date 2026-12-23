@@ -33,6 +33,7 @@ from vllm_torchtpu.additional_config_flags import (
     EMIT_PLACEMENT_KEY,
     MOE_ROUTING_COUNTS_DIR_KEY,
     PAW_CONNECTOR_WARMTH_KEY,
+    VERIFY_FUSED_KEY,
 )
 from vllm_torchtpu.distributed import tpu_multiport_dp
 from vllm_torchtpu.executors import ray_rendezvous
@@ -96,6 +97,7 @@ HASH_IGNORED_ADDITIONAL_CONFIG_KEYS = frozenset(
         RAIDEN_TELEMETRY_BACKENDS_CONFIG_KEY,
         TPU_AUTO_RUNAI_MEMORY_LIMIT_KEY,
         VOCAB_PARALLEL_SAMPLING_KEY,
+        VERIFY_FUSED_KEY,
         TPU_ARTIFACT_STORE_KEY,
         MOE_ROUTING_COUNTS_DIR_KEY,
         DEFER_KV_CONNECTOR_INIT_KEY,
