@@ -60,6 +60,7 @@ from vllm_torchtpu import utils
 from vllm_torchtpu.core.mamba_checkpoint_retention import (
     OFF,
     OWN,
+    OWN_AND_HIT,
     RetainedCheckpointMambaSpec,
 )
 from vllm_torchtpu.core.runner_slot_mamba import RunnerSlotMambaSpec
@@ -1289,8 +1290,12 @@ class TestKVCacheManager:
 
     @pytest.mark.parametrize(
         "retention_mode, expected_spec_cls",
-        [(OFF, MambaSpec), (OWN, RetainedCheckpointMambaSpec)],
-        ids=["retention_off", "retention_own"],
+        [
+            (OFF, MambaSpec),
+            (OWN, RetainedCheckpointMambaSpec),
+            (OWN_AND_HIT, RetainedCheckpointMambaSpec),
+        ],
+        ids=["retention_off", "retention_own", "retention_own_and_hit"],
     )
     @patch("vllm_torchtpu.runner.kv_cache_manager.get_layers_from_vllm_config")
     @patch(
