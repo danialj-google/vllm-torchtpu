@@ -65,6 +65,14 @@ DEFER_KV_CONNECTOR_INIT_KEY = "tpu_defer_kv_connector_init"
 # HASH_IGNORED_ADDITIONAL_CONFIG_KEYS.
 EMIT_PLACEMENT_KEY = "tpu_emit_placement"
 
+# Opt-in host-only align-mode Mamba prefix-cache eviction policy that frees
+# superseded hit-on checkpoints evict-first. Off by default; listed in
+# HASH_IGNORED_ADDITIONAL_CONFIG_KEYS.
+# TODO(https://github.com/vllm-project/vllm/pull/69626): Remove once
+# vllm-torchtpu pins a vLLM release that includes upstream superseded Mamba
+# state deprioritization.
+PREFIX_DEMOTE_STALE_CHECKPOINT_KEY = "prefix_demote_stale_checkpoint"
+
 
 def additional_config_bool(
     vllm_config: "VllmConfig | None",
