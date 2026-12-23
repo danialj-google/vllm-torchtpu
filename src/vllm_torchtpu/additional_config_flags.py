@@ -65,6 +65,10 @@ DEFER_KV_CONNECTOR_INIT_KEY = "tpu_defer_kv_connector_init"
 # HASH_IGNORED_ADDITIONAL_CONFIG_KEYS.
 EMIT_PLACEMENT_KEY = "tpu_emit_placement"
 
+# Read non-output ranks' step RPC replies one call late in TpuMultiprocExecutor.
+# Off by default; host-only, so listed in HASH_IGNORED_ADDITIONAL_CONFIG_KEYS.
+FANIN_LATE_KEY = "tpu_fanin_late"
+
 
 def additional_config_bool(
     vllm_config: "VllmConfig | None",

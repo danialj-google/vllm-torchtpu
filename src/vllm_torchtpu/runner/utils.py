@@ -31,6 +31,7 @@ from vllm_torchtpu import envs, profiler_trace, tpu_info
 from vllm_torchtpu.additional_config_flags import (
     DEFER_KV_CONNECTOR_INIT_KEY,
     EMIT_PLACEMENT_KEY,
+    FANIN_LATE_KEY,
     PAW_CONNECTOR_WARMTH_KEY,
 )
 from vllm_torchtpu.distributed import tpu_multiport_dp
@@ -98,6 +99,7 @@ HASH_IGNORED_ADDITIONAL_CONFIG_KEYS = frozenset(
         TPU_ARTIFACT_STORE_KEY,
         DEFER_KV_CONNECTOR_INIT_KEY,
         EMIT_PLACEMENT_KEY,
+        FANIN_LATE_KEY,
         PAW_CONNECTOR_WARMTH_KEY,
         cpu_pinning.KEY,
         tpu_info.TPU_NUM_CHIPS_KEY,
