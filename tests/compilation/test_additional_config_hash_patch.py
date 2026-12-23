@@ -29,6 +29,7 @@ from vllm_torchtpu import _patch_vllm_config_hash_ignore_diagnostics, tpu_info
 from vllm_torchtpu.additional_config_flags import (
     DEFER_KV_CONNECTOR_INIT_KEY,
     EMIT_PLACEMENT_KEY,
+    GC_AT_WAITS_KEY,
     MOE_ROUTING_COUNTS_DIR_KEY,
     PAW_CONNECTOR_WARMTH_KEY,
 )
@@ -232,6 +233,7 @@ def test_ignored_keys_match_the_keys_the_runner_reads(patched_compile_factors):
         MOE_ROUTING_COUNTS_DIR_KEY,
         DEFER_KV_CONNECTOR_INIT_KEY,
         EMIT_PLACEMENT_KEY,
+        GC_AT_WAITS_KEY,
         PAW_CONNECTOR_WARMTH_KEY,
         cpu_pinning.KEY,
         tpu_info.TPU_NUM_CHIPS_KEY,
@@ -314,4 +316,11 @@ def test_tpu_num_chips_setting_reuses_compile_cache(patched_compile_factors):
     assert (
         patched_compile_factors(_StubVllmConfig({tpu_info.TPU_NUM_CHIPS_KEY: 4}))
         == baseline
+    )
+
+
+def test_gc_at_waits_setting_reuses_compile_cache(patched_compile_factors):
+    baseline = patched_compile_factors(_StubVllmConfig())
+    assert (
+        patched_compile_factors(_StubVllmConfig({GC_AT_WAITS_KEY: True})) == baseline
     )
