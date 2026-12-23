@@ -292,14 +292,6 @@ _TPU_COMPILE_ENV_IGNORED = {
     # with the venv prefix or mount path. get_libtpu_cache_key() already
     # identifies the loaded build without its path.
     "TPU_LIBRARY_PATH",
-    # Host-only fast-call and precompile peer-replay orchestration knobs; none
-    # of these affect the compiled device program.
-    "VLLM_TPU_FAST_COMPILED_CALL",
-    "VLLM_TPU_FAST_CALL_GUARD_MEMO",
-    "VLLM_TPU_FAST_CALL_DROP_GLOBAL_STATE",
-    "VLLM_TPU_FAST_CALL_LOG_EVERY",
-    "VLLM_TPU_FAST_CALL_HELPERS",
-    "VLLM_TPU_PEER_REPLAY_CLAIMS",
 }
 
 _NATIVE_TPU_COMPILE_ENV_VARS = (
@@ -375,22 +367,21 @@ _RUNTIME_CACHE_KEY_PATHS = (
 )
 
 # Model directories may hold copy-on-write specializations of the reference
-# kernels (`kernels/`), custom-op bridges (`ops/` or `adapter/`), and model
-# sampling helpers (`sample/`), e.g. `models/<model>/kernels/` or
-# `models/<model>/sample/`. All sit behind the same custom-op boundaries as
-# `vllm_torchtpu/kernels`, so they are hashed the same way. They are discovered
-# rather than listed, so a model that adds one is covered without editing this
-# file. Only directories with one of these names are discovered: a custom-op
-# wrapper anywhere else in a model directory is hashed only if it is listed in
-# _RUNTIME_CACHE_KEY_PATHS or registered by the model directory with
-# `register_compile_cache_key` (below), which also adds the model's own
-# settings.
+# kernels (`kernels/`) and the custom-op bridges that call them (`ops/` or
+# `adapter/`), e.g. `models/<model>/kernels/` or `models/<model>/adapter/`.
+# All sit behind the same custom-op boundaries as `vllm_torchtpu/kernels`, so
+# they are hashed the same way. They are discovered rather than listed, so a
+# model that adds one is covered without editing this file. Only directories
+# with one of these names are discovered: a custom-op wrapper anywhere else in
+# a model directory is hashed only if it is listed in _RUNTIME_CACHE_KEY_PATHS
+# or registered by the model directory with `register_compile_cache_key`
+# (below), which also adds the model's own settings.
 _MODEL_KERNELS_ROOT = "vllm_torchtpu/models"
-_MODEL_CACHE_KEY_DIRNAMES = ("kernels", "ops", "adapter", "sample")
+_MODEL_CACHE_KEY_DIRNAMES = ("kernels", "ops", "adapter")
 
 
 def _model_cache_key_relpaths(repo_root: Path) -> list[str]:
-    """Repo-relative `kernels/`, `ops/`, `adapter/`, and `sample/` dirs under models."""
+    """Repo-relative `kernels/`, `ops/`, and `adapter/` dirs under models."""
     # TODO: (1) Hash only the served model's directories once a vllm_config ->
     # model-directory mapping exists; today every model's dirs share one key.
     # (2) Keep megakernel folders (e.g. `models/kimi_k3/megakernel/kernels/`,
@@ -408,9 +399,9 @@ def _model_cache_key_relpaths(repo_root: Path) -> list[str]:
 
 
 # Sources and settings that model directories add to the compile cache key
-# (`register_compile_cache_key`) beyond the discovered `kernels/`, `ops/`,
-# `adapter/`, and `sample/` dirs: other files their graphs depend on, and their
-# own settings, which are not in envs.py.
+# (`register_compile_cache_key`) beyond the discovered `kernels/`, `ops/` and
+# `adapter/` dirs: other files their graphs depend on, and their own settings, which are
+# not in envs.py.
 _MODEL_CACHE_KEY_PATHS: dict[str, tuple[str, ...]] = {}
 # Per-owner callables that derive, from the VllmConfig, the model settings that
 # can change a compiled graph; their results land under `model:<owner>` in the
@@ -525,9 +516,8 @@ def _reloadable_kernel_relpaths(repo_root: Path) -> list[str]:
     pieces (splitting_ops in tpu_platform.py) and are re-lowered from source
     per process / per reload, so their bytes no longer affect the cached
     executables and are dropped from the cache key. Everything else in
-    _RUNTIME_CACHE_KEY_PATHS and in the discovered
-    `models/**/{kernels,ops,adapter,sample}/` directories
-    (_model_cache_key_relpaths) stays hashed.
+    _RUNTIME_CACHE_KEY_PATHS and in the discovered `models/**/kernels/` and
+    `models/**/ops/` directories (_model_cache_key_relpaths) stays hashed.
     """
     from vllm_torchtpu.compilation import kernel_reload
 
@@ -720,21 +710,23 @@ def artifact_store_enabled(vllm_config: VllmConfig) -> bool:
     return enabled
 
 
-def code_layout_overrides(size: int | None) -> dict[str, str]:
+def code_layout_overrides(size: int | None, max_tokens: int = 0) -> dict[str, str]:
     """Return per-bucket XLA code-layout options for ``size``.
 
     Disables XLA deduplicated call outlining when the static token bucket is at
-    most ``TPU_NO_CODE_FUNCTIONS_MAX_TOKENS`` tokens.
+    most ``max_tokens`` tokens (from
+    ``additional_config["tpu_compile"]["disable_deduplicated_calls_max_tokens"]``).
     """
-    limit = envs.TPU_NO_CODE_FUNCTIONS_MAX_TOKENS
-    if size is None or limit <= 0 or size > limit:
+    if size is None or max_tokens <= 0 or size > max_tokens:
         return {}
     return {"xla_tpu_enable_deduplicated_calls": "DISABLED"}
 
 
-def code_layout_options(size: int | None):
-    """Context manager applying ``code_layout_overrides(size)`` during compile."""
-    overrides = code_layout_overrides(size)
+def code_layout_options(
+    size: int | None, max_tokens: int = 0
+) -> contextlib.AbstractContextManager[Any]:
+    """Context manager applying ``code_layout_overrides(size, max_tokens)``."""
+    overrides = code_layout_overrides(size, max_tokens)
     if not overrides:
         return contextlib.nullcontext()
     from torch_tpu._internal.compiler_options import custom_compiler_options
@@ -772,6 +764,9 @@ class TpuCompilerAdaptor(CompilerInterface):
         self._config_hash: str | None = None
         # additional_config["tpu_artifact_store"], also read in compile_factors.
         self._store_enabled = False
+        # additional_config["tpu_compile"]["disable_deduplicated_calls_max_tokens"],
+        # also read in compile_factors.
+        self._disable_deduplicated_calls_max_tokens = 0
 
     def initialize_cache(
         self, cache_dir: str, disable_cache: bool = False, prefix: str = ""
@@ -781,8 +776,13 @@ class TpuCompilerAdaptor(CompilerInterface):
 
     def compile_factors(self, vllm_config: VllmConfig) -> CompileFactors:
         """Hash TPU runtime sources that sit behind custom-op boundaries."""
+        from vllm_torchtpu.compilation import compile_options
+
         self._tpu_hash = compute_tpu_compilation_hash(vllm_config)
         self._store_enabled = artifact_store_enabled(vllm_config)
+        self._disable_deduplicated_calls_max_tokens = compile_options.get(
+            vllm_config
+        ).disable_deduplicated_calls_max_tokens
         # vLLM's own hash of the config's compile factors (what its cache dir
         # folds in as "config"), needed only for the artifact store's key.
         self._config_hash = hash_config(vllm_config) if self._store_enabled else None
@@ -956,7 +956,10 @@ class TpuCompilerAdaptor(CompilerInterface):
         from vllm_torchtpu.kernels import scheduling_groups
 
         scheduling_groups.reset_scheduling_group_ids()
-        with torch._guards.tracing(tracing_ctx), code_layout_options(size):
+        with (
+            torch._guards.tracing(tracing_ctx),
+            code_layout_options(size, self._disable_deduplicated_calls_max_tokens),
+        ):
             compiled_fn = _tpu_backend(graph, example_inputs)
 
         # Read `serialize` off the object TpuBackend returned, before any
