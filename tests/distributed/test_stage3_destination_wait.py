@@ -218,9 +218,7 @@ def test_destination_wait_disagreeing_rank_expires_all(batched):
             "_stage3_admission_free_map",
             side_effect=lambda: torch.ones(4, dtype=torch.int32),
         ),
-        patch.object(
-            w, "_stage3_reserve_destination_reduced", return_value=False
-        ),
+        patch.object(w, "_stage3_reserve_destination_reduced", return_value=False),
     ):
         rig.step(_md(dE=_meta(73, "sExpire", [1])))
         _flush_stage3_submits(w)

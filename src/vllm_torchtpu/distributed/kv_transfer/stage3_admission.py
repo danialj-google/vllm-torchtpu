@@ -25,6 +25,7 @@ from collections.abc import Callable, Sequence
 from typing import Any
 
 import torch
+import torch.distributed as dist
 
 
 class BatchedAdmission:
@@ -121,8 +122,6 @@ def prepare(
     collectives = 0
     world_size = int(group.world_size) if group is not None else 1
     if candidates and world_size > 1 and payload.numel():
-        import torch.distributed as dist
-
         if wait_hook is None:
             dist.all_reduce(payload, op=dist.ReduceOp.MIN, group=group.cpu_group)
         else:
