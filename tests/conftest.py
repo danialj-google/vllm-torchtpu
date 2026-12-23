@@ -180,6 +180,23 @@ def _reset_model_features():
     reset()
 
 
+@pytest.fixture(autouse=True)
+def _reset_tpu_num_chips_override():
+    """Start and end every test without a process-local tpu_num_chips override.
+
+    Resets directly instead of through `monkeypatch`, for the reason given in
+    `_reset_ep_device_placement`."""
+
+    def reset():
+        tpu_info_mod = sys.modules.get("vllm_torchtpu.tpu_info")
+        if tpu_info_mod is not None:
+            tpu_info_mod.reset_num_chips_override()
+
+    reset()
+    yield
+    reset()
+
+
 @pytest.fixture
 def raiden_pd_env(monkeypatch):
     """Isolate Raiden P/D env vars and enable GLM admission by default.
@@ -202,6 +219,7 @@ def raiden_pd_env(monkeypatch):
         "TPU_KV_RESHARD_TRANSPORT",
         "TPU_USE_RAIDEN_KV_CACHE_MANAGER",
         "TPU_RAIDEN_POOL_TAGS_PER_LAYER",
+        "TPU_RAIDEN_TRANSFER_PARALLELISM",
         *RAIDEN_PD_ADMISSION_FLAGS,
         *_REMOVED_KV_TRANSFER_ENVS,
     )
